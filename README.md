@@ -25,7 +25,35 @@ An [Antigravity](https://antigravity.google) plugin (MCP App) that brings a full
 
 ## Install (macOS, Windows, Linux)
 
-Clone, install dependencies, and run the cross-platform install script (builds the single-file UI & Node MCP server, copies the runtime bundle to `~/.gemini/config/plugins/agy-jira`, and pins your active Node binary path for GUI app compatibility):
+Prebuilt, zero-dependency runtime bundles (`dist/server.mjs` and `dist/app.html`) are committed in this repository, so you can install directly from Git without running `npm install` or building locally.
+
+### Option 1: Install via `agy` CLI
+
+```bash
+agy plugin install https://github.com/Norman-else/agy-jira
+```
+
+### Option 2: Direct `git clone` (easy updates via `git pull`)
+
+**macOS / Linux:**
+
+```bash
+git clone https://github.com/Norman-else/agy-jira.git ~/.gemini/config/plugins/agy-jira
+# Later, to update:
+git -C ~/.gemini/config/plugins/agy-jira pull
+```
+
+**Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/Norman-else/agy-jira.git "$HOME\.gemini\config\plugins\agy-jira"
+# Later, to update:
+git -C "$HOME\.gemini\config\plugins\agy-jira" pull
+```
+
+### Option 3: Local development / custom Node path (nvm, fnm, Homebrew)
+
+If you are developing locally or your macOS GUI `PATH` does not include `node`, clone anywhere and run `npm run install:local` (rebuilds `dist/`, copies the runtime bundle to `~/.gemini/config/plugins/agy-jira`, and pins your active Node binary path):
 
 ```bash
 git clone https://github.com/Norman-else/agy-jira.git
