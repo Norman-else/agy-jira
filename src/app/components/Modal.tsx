@@ -12,6 +12,7 @@ interface ModalProps {
 export function Modal({ title, onClose, closeDisabled = false, footer, children }: ModalProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" && !closeDisabled) onClose();
     };
     window.addEventListener("keydown", onKeyDown);

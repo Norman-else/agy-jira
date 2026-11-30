@@ -21,6 +21,7 @@ import {
   readCapabilities,
   sendMessageToConversation,
 } from "../api";
+import { CustomSelect } from "./CustomSelect";
 import { Modal } from "./Modal";
 
 type LaunchMode = "new_chat" | "current_chat" | "attach" | "copy";
@@ -298,20 +299,25 @@ export function StartModal({
               <label className="field-label" htmlFor="wt-project">
                 Git project
               </label>
-              <select
+              <CustomSelect
                 id="wt-project"
-                className="select"
                 value={selectedProjectId}
                 disabled={submitting}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.path})
-                  </option>
-                ))}
-                <option value="__custom__">Custom local repository path…</option>
-              </select>
+                searchable={projects.length > 5}
+                searchPlaceholder="Filter projects…"
+                options={[
+                  ...projects.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    sublabel: p.path,
+                  })),
+                  {
+                    value: "__custom__",
+                    label: "Custom local repository path…",
+                  },
+                ]}
+                onChange={(nextValue) => setSelectedProjectId(nextValue)}
+              />
             </div>
 
             {selectedProjectId === "__custom__" ? (
@@ -364,19 +370,16 @@ export function StartModal({
                   <span>Fetching remote branches…</span>
                 </div>
               ) : branches.length > 0 ? (
-                <select
+                <CustomSelect
                   id="wt-base-branch"
-                  className="select"
                   value={baseBranch}
                   disabled={submitting}
-                  onChange={(e) => setBaseBranch(e.target.value)}
-                >
-                  {branches.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
+                  searchable={branches.length > 5}
+                  searchPlaceholder="Filter branches…"
+                  placeholder="Choose base branch"
+                  options={branches.map((b) => ({ value: b, label: b }))}
+                  onChange={(nextBranch) => setBaseBranch(nextBranch)}
+                />
               ) : (
                 <input
                   id="wt-base-branch"
