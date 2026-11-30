@@ -32,18 +32,12 @@ npm install
 npm run build
 ```
 
-### Link into Antigravity plugins directory
+### Install into Antigravity plugins directory
 
-**Windows (PowerShell):**
-
-```powershell
-New-Item -ItemType Junction -Path "$HOME\.gemini\config\plugins\agy-jira" -Target (Get-Location).Path
-```
-
-**macOS / Linux:**
+Run the cross-platform install script (builds and copies the runtime bundle to `~/.gemini/config/plugins/agy-jira`):
 
 ```bash
-ln -s "$(pwd)" "$HOME/.gemini/config/plugins/agy-jira"
+npm run install:local
 ```
 
 Antigravity discovers the plugin automatically without a restart. Open **Jira** from the left sidebar or from the side pane **`+`** menu, then enter your Jira Cloud URL, email, and API token in the **Settings** tab.
