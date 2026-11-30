@@ -237,7 +237,6 @@ function TicketDetailsPanel({
 export function JiraApp() {
   const [tab, setTab] = useState<"board" | "settings">("board");
   const [settings, setSettings] = useState<PublicSettings | null>(null);
-  const [hasConversationService, setHasConversationService] = useState(false);
 
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -277,9 +276,6 @@ export function JiraApp() {
   const applyInitialPayload = useCallback((payload: OpenJiraResult) => {
     if (payload.settings) {
       setSettings(payload.settings);
-    }
-    if (typeof payload.hasConversationService === "boolean") {
-      setHasConversationService(payload.hasConversationService);
     }
     if (payload.initialView) {
       if (payload.initialView.tab) setTab(payload.initialView.tab);
@@ -751,19 +747,31 @@ export function JiraApp() {
                               </button>
                             ) : null}
 
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${startable ? "btn-accent-outline" : ""}`}
-                              title={
-                                startable
-                                  ? `Start working on ${item.key}`
-                                  : `${item.key} is ${item.status} — click to launch or resume`
-                              }
-                              onClick={() => setStartingTicket(item)}
-                            >
-                              <Play size={11} />
-                              Start
-                            </button>
+                            <span className="start-btn-wrap">
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${startable ? "btn-accent-outline" : "btn-start-disabled"}`}
+                                aria-disabled={!startable}
+                                onClick={() => {
+                                  if (startable) {
+                                    setStartingTicket(item);
+                                  } else {
+                                    addToast(
+                                      `Only To Do tickets can be started. ${item.key} is “${item.status}”.`,
+                                      "info",
+                                    );
+                                  }
+                                }}
+                              >
+                                <Play size={11} />
+                                Start
+                              </button>
+                              {!startable ? (
+                                <span className="start-tooltip" role="tooltip">
+                                  Only To Do tickets can be started. {item.key} is “{item.status}”.
+                                </span>
+                              ) : null}
+                            </span>
                           </div>
                         </div>
 
@@ -835,8 +843,8 @@ export function JiraApp() {
         <StartModal
           app={app}
           ticket={startingTicket}
-          projects={settings.projects}
-          hasConversationService={hasConversationService}
+          settings={settings}
+          onSettingsUpdated={(next) => setSettings(next)}
           onClose={() => setStartingTicket(null)}
           onToast={(msg, variant) => addToast(msg, variant)}
         />

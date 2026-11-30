@@ -342,8 +342,136 @@ button:disabled {
   border-radius: 10px;
   border: 1px solid var(--border-0);
   background: var(--bg-1);
-  overflow: hidden;
+  overflow: visible;
   transition: border-color 0.12s ease;
+}
+
+.ticket-details {
+  border-bottom-left-radius: 9px;
+  border-bottom-right-radius: 9px;
+}
+
+.start-btn-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.btn-start-disabled {
+  opacity: 0.42;
+  color: var(--text-2);
+  border-color: var(--border-0);
+  background: transparent;
+}
+
+.btn-start-disabled:hover {
+  opacity: 0.55;
+  background: transparent;
+}
+
+.start-tooltip {
+  pointer-events: none;
+  opacity: 0;
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 230px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-0);
+  background: var(--bg-2);
+  color: var(--text-0);
+  font-size: 11.5px;
+  line-height: 1.4;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  z-index: 40;
+  transition: opacity 0.12s ease;
+}
+
+.start-btn-wrap:hover .start-tooltip {
+  opacity: 1;
+}
+
+.switch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-0);
+  background: var(--bg-1);
+}
+
+.switch-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-0);
+  background: var(--bg-2);
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.switch-track.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.switch-track.checked .switch-thumb {
+  transform: translateX(16px);
+}
+
+.dir-entry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border-1);
+}
+
+.dir-entry-row:last-child {
+  border-bottom: none;
+}
+
+.dir-entry-nav {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-0);
+  padding: 4px 4px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.dir-entry-nav:hover {
+  background: var(--bg-2);
+}
+
+.dir-entry-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
 }
 
 .ticket-card.expanded {

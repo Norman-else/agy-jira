@@ -6,6 +6,7 @@ export interface SelectOption {
   value: string;
   label: string;
   sublabel?: string;
+  group?: string;
 }
 
 interface CustomSelectProps {
@@ -53,7 +54,8 @@ export function CustomSelect({
     return options.filter(
       (opt) =>
         opt.label.toLowerCase().includes(q) ||
-        (opt.sublabel?.toLowerCase().includes(q) ?? false),
+        (opt.sublabel?.toLowerCase().includes(q) ?? false) ||
+        (opt.group?.toLowerCase().includes(q) ?? false),
     );
   }, [options, filter]);
 
@@ -68,7 +70,9 @@ export function CustomSelect({
     const desired = Math.min(280, Math.max(120, spaceBelow));
     const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
     const maxHeight = Math.min(280, Math.max(120, (openUpward ? spaceAbove : spaceBelow) - gap));
-    const top = openUpward ? Math.max(margin, rect.top - gap - Math.min(desired, maxHeight)) : rect.bottom + gap;
+    const top = openUpward
+      ? Math.max(margin, rect.top - gap - Math.min(desired, maxHeight))
+      : rect.bottom + gap;
     setMenuStyle({
       top,
       left: rect.left,
@@ -127,6 +131,22 @@ export function CustomSelect({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [open, filtered, highlighted, onChange]);
 
+  const groupedRender = useMemo(() => {
+    const sections: { group: string; items: { opt: SelectOption; flatIndex: number }[] }[] = [];
+    const byGroup = new Map<string, { opt: SelectOption; flatIndex: number }[]>();
+    filtered.forEach((opt, flatIndex) => {
+      const key = opt.group ?? "";
+      let list = byGroup.get(key);
+      if (!list) {
+        list = [];
+        byGroup.set(key, list);
+        sections.push({ group: key, items: list });
+      }
+      list.push({ opt, flatIndex });
+    });
+    return sections;
+  }, [filtered]);
+
   return (
     <>
       <button
@@ -140,7 +160,11 @@ export function CustomSelect({
         onClick={() => setOpen((prev) => !prev)}
       >
         <span className={`custom-select-value ${selected ? "" : "placeholder"}`}>
-          {selected ? selected.label : placeholder}
+          {selected
+            ? selected.group
+              ? `${selected.group} · ${selected.label}`
+              : selected.label
+            : placeholder}
         </span>
         {open ? (
           <ChevronUp size={14} className="custom-select-chevron" />
@@ -189,33 +213,42 @@ export function CustomSelect({
                   {filtered.length === 0 ? (
                     <div className="custom-select-empty">No matching options</div>
                   ) : (
-                    filtered.map((opt, idx) => {
-                      const isSelected = opt.value === value;
-                      const isActive = idx === highlighted;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          className={`custom-select-option ${isSelected ? "selected" : ""} ${isActive ? "active" : ""}`}
-                          onMouseEnter={() => setHighlighted(idx)}
-                          onClick={() => {
-                            onChange(opt.value);
-                            setOpen(false);
-                            triggerRef.current?.focus();
-                          }}
-                        >
-                          <span className="custom-select-option-text">
-                            <span className="custom-select-option-label">{opt.label}</span>
-                            {opt.sublabel ? (
-                              <span className="custom-select-option-sublabel">{opt.sublabel}</span>
-                            ) : null}
-                          </span>
-                          {isSelected ? <Check size={13} className="custom-select-check" /> : null}
-                        </button>
-                      );
-                    })
+                    groupedRender.map((section) => (
+                      <div key={section.group || "__default__"}>
+                        {section.group ? (
+                          <div className="menu-group-label">{section.group}</div>
+                        ) : null}
+                        {section.items.map(({ opt, flatIndex }) => {
+                          const isSelected = opt.value === value;
+                          const isActive = flatIndex === highlighted;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              className={`custom-select-option ${isSelected ? "selected" : ""} ${isActive ? "active" : ""}`}
+                              onMouseEnter={() => setHighlighted(flatIndex)}
+                              onClick={() => {
+                                onChange(opt.value);
+                                setOpen(false);
+                                triggerRef.current?.focus();
+                              }}
+                            >
+                              <span className="custom-select-option-text">
+                                <span className="custom-select-option-label">{opt.label}</span>
+                                {opt.sublabel ? (
+                                  <span className="custom-select-option-sublabel">
+                                    {opt.sublabel}
+                                  </span>
+                                ) : null}
+                              </span>
+                              {isSelected ? <Check size={13} className="custom-select-check" /> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))
                   )}
                 </div>
               </div>

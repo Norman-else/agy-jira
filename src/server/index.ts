@@ -10,8 +10,9 @@ import {
   registerAppTool,
 } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
-import { LocalProjectSchema } from "../shared/types";
+import { launchAgySession, listAgyModels } from "./agy-cli";
 import { createAntigravityConversation, hasConversationService } from "./conversations";
+import { browseDirectory } from "./fs-browse";
 import { createWorktree, remoteBranches } from "./git";
 import { createJiraClient } from "./jira";
 import { createSettingsStore } from "./settings";
@@ -232,7 +233,7 @@ export function createAgyJiraServer(dataDir: string) {
     "app_save_settings",
     {
       title: "Save Jira Settings",
-      description: "Save Jira connection, boards, default JQL, and local git projects.",
+      description: "Save Jira connection, boards, default JQL, and recent launch preferences.",
       inputSchema: {
         baseUrl: z.string().optional(),
         email: z.string().optional(),
@@ -240,7 +241,8 @@ export function createAgyJiraServer(dataDir: string) {
         clearApiToken: z.boolean().optional(),
         defaultJql: z.string().optional(),
         boardIds: z.array(z.number().int().positive()).optional(),
-        projects: z.array(LocalProjectSchema).optional(),
+        recentProjects: z.array(z.string().trim().min(1)).optional(),
+        lastModel: z.string().optional(),
       },
       _meta: APP_ONLY_META,
     },
@@ -256,9 +258,78 @@ export function createAgyJiraServer(dataDir: string) {
         }
         if (args.defaultJql !== undefined) patch.defaultJql = args.defaultJql.trim();
         if (args.boardIds !== undefined) patch.boardIds = args.boardIds;
-        if (args.projects !== undefined) patch.projects = args.projects;
+        if (args.recentProjects !== undefined) patch.recentProjects = args.recentProjects.slice(0, 12);
+        if (args.lastModel !== undefined) patch.lastModel = args.lastModel.trim();
         const saved = await settingsStore.write(patch);
         return { data: { settings: settingsStore.toPublic(saved) } };
+      }),
+  );
+
+  registerAppTool(
+    server,
+    "app_list_models",
+    {
+      title: "List Antigravity Models",
+      description: "List available models from the local agy CLI.",
+      inputSchema: {
+        refresh: z.boolean().optional(),
+      },
+      _meta: APP_ONLY_META,
+    },
+    async (args) =>
+      runTool(async () => ({
+        data: await listAgyModels(Boolean(args?.refresh)),
+      })),
+  );
+
+  registerAppTool(
+    server,
+    "app_browse_directory",
+    {
+      title: "Browse Local Directories",
+      description: "Browse local directories and detect git repositories.",
+      inputSchema: {
+        path: z.string().optional(),
+      },
+      _meta: APP_ONLY_META,
+    },
+    async (args) =>
+      runTool(async () => ({
+        data: { ...(await browseDirectory(args?.path)) },
+      })),
+  );
+
+  registerAppTool(
+    server,
+    "app_launch_agy",
+    {
+      title: "Launch Antigravity CLI Session",
+      description: "Start a new Antigravity session in a local project or worktree directory via agy CLI.",
+      inputSchema: {
+        cwd: z.string().min(1),
+        prompt: z.string().min(1),
+        model: z.string().optional(),
+      },
+      _meta: APP_ONLY_META,
+    },
+    async (args) =>
+      runTool(async () => {
+        const result = await launchAgySession(args);
+        const current = await settingsStore.read();
+        const nextRecent = [
+          args.cwd.trim(),
+          ...current.recentProjects.filter((p) => p.toLowerCase() !== args.cwd.trim().toLowerCase()),
+        ].slice(0, 12);
+        const saved = await settingsStore.write({
+          recentProjects: nextRecent,
+          ...(args.model?.trim() ? { lastModel: args.model.trim() } : {}),
+        });
+        return {
+          data: {
+            ...result,
+            settings: settingsStore.toPublic(saved),
+          },
+        };
       }),
   );
 

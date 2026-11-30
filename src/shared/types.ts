@@ -3,23 +3,39 @@ import { z } from "zod";
 export const DEFAULT_JQL =
   "sprint in openSprints() AND assignee = currentUser() ORDER BY status ASC, updated DESC";
 
-export const LocalProjectSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().trim().min(1),
-  path: z.string().trim().min(1),
-  defaultBaseBranch: z.string().trim().default(""),
-});
-export type LocalProject = z.infer<typeof LocalProjectSchema>;
-
 export const JiraSettingsSchema = z.object({
   baseUrl: z.string().trim().default(""),
   email: z.string().trim().default(""),
   apiToken: z.string().trim().default(""),
   defaultJql: z.string().trim().default(DEFAULT_JQL),
   boardIds: z.array(z.number().int().positive()).default([]),
-  projects: z.array(LocalProjectSchema).default([]),
+  recentProjects: z.array(z.string().trim().min(1)).default([]),
+  lastModel: z.string().trim().default(""),
 });
 export type JiraSettings = z.infer<typeof JiraSettingsSchema>;
+
+export const AgyModelSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  group: z.string(),
+});
+export type AgyModel = z.infer<typeof AgyModelSchema>;
+
+export const DirectoryEntrySchema = z.object({
+  name: z.string(),
+  path: z.string(),
+  isGitRepo: z.boolean(),
+});
+export type DirectoryEntry = z.infer<typeof DirectoryEntrySchema>;
+
+export const DirectoryListingSchema = z.object({
+  currentPath: z.string(),
+  parentPath: z.string().nullable(),
+  isGitRepo: z.boolean(),
+  roots: z.array(z.string()),
+  entries: z.array(DirectoryEntrySchema),
+});
+export type DirectoryListing = z.infer<typeof DirectoryListingSchema>;
 
 export const PublicSettingsSchema = JiraSettingsSchema.omit({ apiToken: true }).extend({
   hasApiToken: z.boolean(),

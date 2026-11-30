@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
-import { CheckCircle2, FolderGit2, Loader2, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import { CheckCircle2, Loader2, RefreshCw, Save } from "lucide-react";
 import {
   DEFAULT_JQL,
   type Board,
-  type LocalProject,
   type PublicSettings,
 } from "../../shared/types";
 import { callTool } from "../api";
@@ -27,11 +26,6 @@ export function SettingsView({
   const [apiToken, setApiToken] = useState("");
   const [defaultJql, setDefaultJql] = useState(settings.defaultJql || DEFAULT_JQL);
   const [boardIds, setBoardIds] = useState<number[]>(settings.boardIds);
-  const [projects, setProjects] = useState<LocalProject[]>(settings.projects);
-
-  const [newProjName, setNewProjName] = useState("");
-  const [newProjPath, setNewProjPath] = useState("");
-  const [newProjBase, setNewProjBase] = useState("");
 
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -45,7 +39,6 @@ export function SettingsView({
     setEmail(settings.email);
     setDefaultJql(settings.defaultJql || DEFAULT_JQL);
     setBoardIds(settings.boardIds);
-    setProjects(settings.projects);
   }, [settings]);
 
   async function loadBoards() {
@@ -76,7 +69,6 @@ export function SettingsView({
         ...(apiToken.trim() ? { apiToken: apiToken.trim() } : {}),
         defaultJql: defaultJql.trim() || DEFAULT_JQL,
         boardIds,
-        projects,
       });
       setApiToken("");
       onSettingsUpdated(res.settings);
@@ -109,27 +101,9 @@ export function SettingsView({
   }
 
   function toggleBoard(id: number) {
-    setBoardIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
-  }
-
-  function addProject() {
-    const path = newProjPath.trim();
-    if (!path) return;
-    const fallbackName = path.split(/[\\/]/).filter(Boolean).pop() || "Repository";
-    const entry: LocalProject = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: newProjName.trim() || fallbackName,
-      path,
-      defaultBaseBranch: newProjBase.trim(),
-    };
-    setProjects((prev) => [...prev, entry]);
-    setNewProjName("");
-    setNewProjPath("");
-    setNewProjBase("");
-  }
-
-  function removeProject(id: string) {
-    setProjects((prev) => prev.filter((p) => p.id !== id));
+    setBoardIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
   }
 
   return (
@@ -301,88 +275,7 @@ export function SettingsView({
           value={defaultJql}
           onChange={(e) => setDefaultJql(e.target.value)}
         />
-        <div className="field-hint">
-          Used by ticket search when no query is supplied.
-        </div>
-      </div>
-
-      {/* Local Git Projects for Worktree mode */}
-      <div className="settings-card">
-        <div>
-          <div className="settings-card-title">Local Git Projects (Worktree Mode)</div>
-          <div className="field-hint">
-            Save local git repositories so you can pick a project and remote base branch when
-            starting a ticket in a fresh git worktree.
-          </div>
-        </div>
-        {projects.length > 0 ? (
-          <div className="scroll-box">
-            {projects.map((project) => (
-              <div
-                key={project.id}
-                className="scroll-item"
-                style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div className="row-inline">
-                    <FolderGit2 size={13} />
-                    <strong>{project.name}</strong>
-                    {project.defaultBaseBranch ? (
-                      <span className="count-pill">{project.defaultBaseBranch}</span>
-                    ) : null}
-                  </div>
-                  <div className="field-hint" style={{ fontFamily: "var(--mono)" }}>
-                    {project.path}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={`Remove ${project.name}`}
-                  onClick={() => removeProject(project.id)}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="grid-2">
-          <input
-            className="input"
-            placeholder="Project name (optional)"
-            value={newProjName}
-            onChange={(e) => setNewProjName(e.target.value)}
-          />
-          <input
-            className="input"
-            placeholder="Default base branch (e.g. origin/main)"
-            value={newProjBase}
-            onChange={(e) => setNewProjBase(e.target.value)}
-          />
-        </div>
-        <div className="row-inline">
-          <input
-            className="input"
-            style={{ flex: 1 }}
-            placeholder="Local repo path (e.g. K:\PersonalWorkspace\my-app)"
-            value={newProjPath}
-            onChange={(e) => setNewProjPath(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") addProject();
-            }}
-          />
-          <button
-            type="button"
-            className="btn"
-            disabled={!newProjPath.trim()}
-            onClick={addProject}
-          >
-            <Plus size={14} />
-            Add project
-          </button>
-        </div>
+        <div className="field-hint">Used by ticket search when no query is supplied.</div>
       </div>
     </div>
   );
