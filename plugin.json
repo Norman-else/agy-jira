@@ -1,0 +1,17 @@
+{
+  "name": "agy-jira",
+  "displayName": "Jira",
+  "version": "0.1.0",
+  "description": "Jira sprint workspace for Antigravity: browse sprint tickets, inspect details, update status/assignee/story points, start & complete sprints, and launch coding conversations with optional git worktrees.",
+  "author": {
+    "name": "Norman-else",
+    "url": "https://github.com/Norman-else"
+  },
+  "repository": "https://github.com/Norman-else/agy-jira",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the Jira sprint board",
+    "Search Jira tickets assigned to me in the active sprint",
+    "Inspect Jira ticket details and start implementing it"
+  ]
+}
