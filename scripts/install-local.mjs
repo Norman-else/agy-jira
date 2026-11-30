@@ -24,8 +24,10 @@ for (const entry of filesToCopy) {
 // Pin the resolved Node binary path in the installed mcp_config.json so macOS/Linux GUI apps
 // (whose default PATH often omits nvm/fnm/Homebrew) can always spawn the MCP server reliably.
 const rawMcpConfig = JSON.parse(await readFile(join(root, "mcp_config.json"), "utf8"));
-if (rawMcpConfig.mcpServers?.jira) {
-  rawMcpConfig.mcpServers.jira.command = process.execPath;
+for (const serverConfig of Object.values(rawMcpConfig.mcpServers ?? {})) {
+  if (serverConfig && typeof serverConfig === "object" && "command" in serverConfig) {
+    serverConfig.command = process.execPath;
+  }
 }
 await writeFile(
   join(target, "mcp_config.json"),
