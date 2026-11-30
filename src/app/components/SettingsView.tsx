@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
-import { CheckCircle2, Download, Loader2, RefreshCw, Save } from "lucide-react";
+import { CheckCircle2, Download, Loader2, RefreshCw, Save, Search } from "lucide-react";
 import {
   DEFAULT_JQL,
   type Board,
@@ -50,8 +50,12 @@ export function SettingsView({
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [boardsLoading, setBoardsLoading] = useState(false);
+  const [boardsSaving, setBoardsSaving] = useState(false);
+  const [boardsFilter, setBoardsFilter] = useState("");
   const [boardsError, setBoardsError] = useState<string | null>(null);
   const [boards, setBoards] = useState<Board[]>([]);
+  const boardIdsRef = useRef<number[]>(settings.boardIds);
+  const boardSaveSeq = useRef(0);
 
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
@@ -66,6 +70,7 @@ export function SettingsView({
     setEmail(settings.email);
     setDefaultJql(settings.defaultJql || DEFAULT_JQL);
     setBoardIds(settings.boardIds);
+    boardIdsRef.current = settings.boardIds;
   }, [settings]);
 
   async function loadBoards() {
@@ -95,7 +100,7 @@ export function SettingsView({
         email: email.trim(),
         ...(apiToken.trim() ? { apiToken: apiToken.trim() } : {}),
         defaultJql: defaultJql.trim() || DEFAULT_JQL,
-        boardIds,
+        boardIds: boardIdsRef.current,
       });
       setApiToken("");
       onSettingsUpdated(res.settings);
@@ -166,10 +171,35 @@ export function SettingsView({
     }
   }
 
-  function toggleBoard(id: number) {
-    setBoardIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+  async function toggleBoard(id: number) {
+    const prev = boardIdsRef.current;
+    const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+    boardIdsRef.current = next;
+    setBoardIds(next);
+
+    const seq = ++boardSaveSeq.current;
+    setBoardsSaving(true);
+    setBoardsError(null);
+    try {
+      const res = await callTool<{ settings: PublicSettings }>(app, "app_save_settings", {
+        boardIds: next,
+      });
+      if (seq === boardSaveSeq.current) {
+        onSettingsUpdated(res.settings);
+      }
+    } catch (err) {
+      if (seq === boardSaveSeq.current) {
+        boardIdsRef.current = prev;
+        setBoardIds(prev);
+        const msg = (err as Error).message;
+        setBoardsError(msg);
+        onToast(msg, "error");
+      }
+    } finally {
+      if (seq === boardSaveSeq.current) {
+        setBoardsSaving(false);
+      }
+    }
   }
 
   return (
@@ -305,9 +335,19 @@ export function SettingsView({
       <div className="settings-card">
         <div className="row-between">
           <div>
-            <div className="settings-card-title">Sprint Boards</div>
+            <div className="row-inline">
+              <div className="settings-card-title">Sprint Boards</div>
+              {boardsSaving ? (
+                <span className="count-pill">Saving…</span>
+              ) : boardIds.length > 0 ? (
+                <span className="count-pill" style={{ color: "var(--accent)" }}>
+                  {boardIds.length} selected
+                </span>
+              ) : null}
+            </div>
             <div className="field-hint">
               Select Scrum boards whose active and upcoming sprints appear in the sprint switcher.
+              Changes save automatically.
             </div>
           </div>
           <button
@@ -332,28 +372,51 @@ export function SettingsView({
         ) : boards.length === 0 ? (
           <div className="field-hint">No Scrum boards found.</div>
         ) : (
-          <div className="scroll-box">
-            {boards.map((board) => {
-              const checked = boardIds.includes(board.id);
-              return (
-                <label
-                  key={board.id}
-                  className="scroll-item toggle-row"
-                  style={{ flexDirection: "row", justifyContent: "space-between" }}
-                >
-                  <span className="row-inline">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleBoard(board.id)}
-                    />
-                    <span style={{ fontWeight: checked ? 600 : 400 }}>{board.name}</span>
-                  </span>
-                  {board.project ? <span className="count-pill">{board.project}</span> : null}
-                </label>
-              );
-            })}
-          </div>
+          <>
+            {boards.length > 6 ? (
+              <div className="search-bar" style={{ minHeight: 34 }}>
+                <Search size={13} />
+                <input
+                  className="search-input"
+                  style={{ padding: "5px 0", fontSize: 12.5 }}
+                  value={boardsFilter}
+                  onChange={(e) => setBoardsFilter(e.target.value)}
+                  placeholder="Filter boards…"
+                />
+              </div>
+            ) : null}
+            <div className="scroll-box">
+              {boards
+                .filter((b) => {
+                  const q = boardsFilter.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    b.name.toLowerCase().includes(q) ||
+                    (b.project?.toLowerCase().includes(q) ?? false)
+                  );
+                })
+                .map((board) => {
+                  const checked = boardIds.includes(board.id);
+                  return (
+                    <label
+                      key={board.id}
+                      className="scroll-item toggle-row"
+                      style={{ flexDirection: "row", justifyContent: "space-between" }}
+                    >
+                      <span className="row-inline">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => void toggleBoard(board.id)}
+                        />
+                        <span style={{ fontWeight: checked ? 600 : 400 }}>{board.name}</span>
+                      </span>
+                      {board.project ? <span className="count-pill">{board.project}</span> : null}
+                    </label>
+                  );
+                })}
+            </div>
+          </>
         )}
       </div>
 
