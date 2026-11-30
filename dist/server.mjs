@@ -14598,7 +14598,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve4.call(this, root, ref);
+      let _sch = resolve5.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a = root.localRefs) === null || _a === void 0 ? void 0 : _a[ref];
         const { schemaId } = this.opts;
@@ -14625,7 +14625,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve4(root, ref) {
+    function resolve5(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -15489,7 +15489,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve4(baseURI, relativeURI, options) {
+    function resolve5(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -15880,7 +15880,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve4,
+      resolve: resolve5,
       resolveComponent,
       equal,
       serialize,
@@ -18870,9 +18870,9 @@ var require_dist = __commonJS({
 });
 
 // src/server/index.ts
-import { readFile as readFile3 } from "node:fs/promises";
+import { readFile as readFile4 } from "node:fs/promises";
 import { homedir as homedir3 } from "node:os";
-import { dirname as dirname3, join as join5 } from "node:path";
+import { dirname as dirname4, join as join6, resolve as resolve4 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v3/external.js
@@ -26519,7 +26519,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve4) => setTimeout(resolve4, pollInterval));
+        await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error40) {
@@ -26536,7 +26536,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve4, reject) => {
+    return new Promise((resolve5, reject) => {
       const earlyReject = (error40) => {
         reject(error40);
       };
@@ -26614,7 +26614,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve4(parseResult.data);
+            resolve5(parseResult.data);
           }
         } catch (error40) {
           reject(error40);
@@ -26876,12 +26876,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve4, reject) => {
+    return new Promise((resolve5, reject) => {
       if (signal.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve4, interval);
+      const timeoutId = setTimeout(resolve5, interval);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -28021,7 +28021,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve4) => setTimeout(resolve4, pollInterval));
+      await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -28685,12 +28685,12 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve4) => {
+    return new Promise((resolve5) => {
       const json2 = serializeMessage(message);
       if (this._stdout.write(json2)) {
-        resolve4();
+        resolve5();
       } else {
-        this._stdout.once("drain", resolve4);
+        this._stdout.once("drain", resolve5);
       }
     });
   }
@@ -30081,15 +30081,282 @@ function createJiraClient(settings, options) {
   };
 }
 
+// src/server/plugin-update.ts
+import { execFile as execFile3 } from "node:child_process";
+import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
+import { access as access2, mkdir as mkdir3, readFile as readFile2, rename as rename2, writeFile as writeFile2 } from "node:fs/promises";
+import { dirname as dirname3, join as join4 } from "node:path";
+import { promisify as promisify3 } from "node:util";
+var execFileAsync2 = promisify3(execFile3);
+var DEFAULT_REPO_URL = "https://github.com/Norman-else/agy-jira";
+var REVIEW_AGAIN = "The update or installed plugin changed. Check for updates again before installing.";
+var INSTALLED_MESSAGE = "Update downloaded and installed. Reopen Jira (or restart Antigravity) to load the new version.";
+var RUNTIME_FILES = [
+  "plugin.json",
+  "mcp_config.json",
+  "README.md",
+  "assets/logo.svg",
+  "skills/jira/SKILL.md",
+  "dist/app.html",
+  "dist/server.mjs"
+];
+var GitHubCommitSchema = external_exports.object({
+  sha: external_exports.string().regex(/^[a-f0-9]{40}$/i),
+  commit: external_exports.object({
+    message: external_exports.string().optional(),
+    committer: external_exports.object({ date: external_exports.string().optional() }).optional()
+  }).optional()
+});
+async function pathExists(p2) {
+  try {
+    await access2(p2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function defaultGit(cwd, args) {
+  const { stdout } = await execFileAsync2("git", args, {
+    cwd,
+    timeout: 6e4,
+    windowsHide: true,
+    env: buildProcessEnv()
+  });
+  return stdout.trim();
+}
+function parseGitHubRepo(rawUrl) {
+  const cleaned = rawUrl.trim().replace(/\.git$/i, "").replace(/\/+$/, "");
+  const match = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/i.exec(cleaned);
+  if (!match) {
+    throw new Error(`Unsupported update repository URL: ${rawUrl}`);
+  }
+  return {
+    owner: match[1],
+    repo: match[2],
+    url: `https://github.com/${match[1]}/${match[2]}`
+  };
+}
+function shortSha(rev) {
+  return /^[a-f0-9]{12,}$/i.test(rev) ? rev.slice(0, 7) : rev;
+}
+function makeConfirmation(payload) {
+  return createHash2("sha256").update(JSON.stringify(payload)).digest("hex");
+}
+async function readManifestRepoAndVersion(pluginRoot) {
+  try {
+    const raw = JSON.parse(await readFile2(join4(pluginRoot, "plugin.json"), "utf8"));
+    const repoUrl = typeof raw.repository === "string" ? raw.repository : typeof raw.repository?.url === "string" ? raw.repository.url : DEFAULT_REPO_URL;
+    return { repoUrl, version: raw.version ?? "0.1.0" };
+  } catch {
+    return { repoUrl: DEFAULT_REPO_URL, version: "0.1.0" };
+  }
+}
+async function readInstalledRevision(pluginRoot, fallbackVersion) {
+  try {
+    const rev = (await readFile2(join4(pluginRoot, ".install-revision"), "utf8")).trim();
+    if (rev) return rev;
+  } catch {
+  }
+  return `v${fallbackVersion}`;
+}
+async function atomicWriteFile(filePath, content) {
+  await mkdir3(dirname3(filePath), { recursive: true });
+  const tmp = `${filePath}.${randomUUID2()}.tmp`;
+  await writeFile2(tmp, content, "utf8");
+  await rename2(tmp, filePath);
+}
+async function previewInternal(pluginRoot, deps) {
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const git2 = deps.gitImpl ?? defaultGit;
+  const { repoUrl, version: version2 } = await readManifestRepoAndVersion(pluginRoot);
+  const repoInfo = parseGitHubRepo(repoUrl);
+  const isGitClone = await pathExists(join4(pluginRoot, ".git"));
+  if (isGitClone) {
+    const currentCommit = await git2(pluginRoot, ["rev-parse", "HEAD"]);
+    await git2(pluginRoot, ["fetch", "--prune", "origin"]);
+    const upstream = await git2(pluginRoot, [
+      "rev-parse",
+      "--abbrev-ref",
+      "--symbolic-full-name",
+      "@{u}"
+    ]).catch(() => "origin/main");
+    const targetCommit2 = await git2(pluginRoot, ["rev-parse", upstream]);
+    if (currentCommit === targetCommit2) {
+      return {
+        status: "current",
+        message: `You are already on the latest version (${shortSha(currentCommit)}).`,
+        currentRevision: shortSha(currentCommit)
+      };
+    }
+    const alreadyMerged = await git2(pluginRoot, [
+      "merge-base",
+      "--is-ancestor",
+      targetCommit2,
+      currentCommit
+    ]).then(() => true).catch(() => false);
+    if (alreadyMerged) {
+      return {
+        status: "current",
+        message: `Your installed commit (${shortSha(currentCommit)}) is ahead of ${upstream}.`,
+        currentRevision: shortSha(currentCommit)
+      };
+    }
+    const summary2 = await git2(pluginRoot, [
+      "log",
+      "--oneline",
+      "-n",
+      "5",
+      `${currentCommit}..${targetCommit2}`
+    ]).catch(() => "");
+    const confirmation2 = makeConfirmation({
+      mode: "git",
+      source: repoInfo.url,
+      currentRevision: currentCommit,
+      targetRevision: targetCommit2
+    });
+    return {
+      status: "available",
+      mode: "git",
+      source: repoInfo.url,
+      owner: repoInfo.owner,
+      repo: repoInfo.repo,
+      currentRevision: currentCommit,
+      targetRevision: targetCommit2,
+      summary: summary2,
+      confirmation: confirmation2
+    };
+  }
+  const currentRevision = await readInstalledRevision(pluginRoot, version2);
+  const apiUrl = `https://api.github.com/repos/${repoInfo.owner}/${repoInfo.repo}/commits/main`;
+  const response = await fetchImpl(apiUrl, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "agy-jira-updater"
+    }
+  });
+  if (!response.ok) {
+    throw new Error(`Could not check GitHub for updates (HTTP ${response.status}).`);
+  }
+  const latest = GitHubCommitSchema.parse(await response.json());
+  const targetCommit = latest.sha.toLowerCase();
+  if (currentRevision.toLowerCase() === targetCommit) {
+    return {
+      status: "current",
+      message: `You are already on the latest version (${shortSha(targetCommit)}).`,
+      currentRevision: shortSha(targetCommit)
+    };
+  }
+  const firstLine = (latest.commit?.message ?? "").split(/\r?\n/)[0]?.trim() ?? "";
+  const summary = firstLine ? `${shortSha(targetCommit)} ${firstLine}` : shortSha(targetCommit);
+  const confirmation = makeConfirmation({
+    mode: "archive",
+    source: repoInfo.url,
+    currentRevision,
+    targetRevision: targetCommit
+  });
+  return {
+    status: "available",
+    mode: "archive",
+    source: repoInfo.url,
+    owner: repoInfo.owner,
+    repo: repoInfo.repo,
+    currentRevision,
+    targetRevision: targetCommit,
+    summary,
+    confirmation
+  };
+}
+async function checkPluginUpdate(pluginRoot, deps = {}) {
+  const preview = await previewInternal(pluginRoot, deps);
+  if (preview.status !== "available") return preview;
+  return {
+    status: "available",
+    source: preview.source,
+    mode: preview.mode,
+    currentRevision: preview.currentRevision,
+    targetRevision: preview.targetRevision,
+    summary: preview.summary,
+    confirmation: preview.confirmation
+  };
+}
+async function applyPluginUpdate(pluginRoot, confirmation, deps = {}) {
+  if (!/^[a-f0-9]{64}$/.test(confirmation)) {
+    throw new Error(REVIEW_AGAIN);
+  }
+  const preview = await previewInternal(pluginRoot, deps);
+  if (preview.status !== "available" || preview.confirmation !== confirmation) {
+    throw new Error(REVIEW_AGAIN);
+  }
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const git2 = deps.gitImpl ?? defaultGit;
+  if (preview.mode === "git") {
+    const dirty = await git2(pluginRoot, ["status", "--porcelain"]);
+    if (dirty) {
+      throw new Error(
+        "The plugin git directory has local uncommitted changes. Commit or stash them before updating."
+      );
+    }
+    await git2(pluginRoot, ["merge", "--ff-only", preview.targetRevision]);
+    return {
+      status: "updated",
+      message: INSTALLED_MESSAGE,
+      targetRevision: preview.targetRevision
+    };
+  }
+  const downloaded = /* @__PURE__ */ new Map();
+  for (const relPath of RUNTIME_FILES) {
+    const rawUrl = `https://raw.githubusercontent.com/${preview.owner}/${preview.repo}/${preview.targetRevision}/${relPath}`;
+    const res = await fetchImpl(rawUrl, {
+      headers: { "User-Agent": "agy-jira-updater" }
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to download ${relPath} (HTTP ${res.status}). Update aborted.`);
+    }
+    const text = await res.text();
+    if (!text.trim()) {
+      throw new Error(`Downloaded ${relPath} was empty. Update aborted.`);
+    }
+    downloaded.set(relPath, text);
+  }
+  JSON.parse(downloaded.get("plugin.json"));
+  const nextMcpConfig = JSON.parse(downloaded.get("mcp_config.json"));
+  try {
+    const currentMcp = JSON.parse(await readFile2(join4(pluginRoot, "mcp_config.json"), "utf8"));
+    const existingCommand = Object.values(currentMcp.mcpServers ?? {}).find(
+      (s) => s?.command && s.command !== "node"
+    )?.command;
+    if (existingCommand) {
+      for (const srv of Object.values(nextMcpConfig.mcpServers ?? {})) {
+        if (srv && typeof srv === "object" && "command" in srv) {
+          srv.command = existingCommand;
+        }
+      }
+      downloaded.set("mcp_config.json", `${JSON.stringify(nextMcpConfig, null, 2)}
+`);
+    }
+  } catch {
+  }
+  for (const [relPath, text] of downloaded.entries()) {
+    await atomicWriteFile(join4(pluginRoot, relPath), text);
+  }
+  await atomicWriteFile(join4(pluginRoot, ".install-revision"), `${preview.targetRevision}
+`);
+  return {
+    status: "updated",
+    message: INSTALLED_MESSAGE,
+    targetRevision: preview.targetRevision
+  };
+}
+
 // src/server/settings.ts
-import { randomUUID as randomUUID2 } from "node:crypto";
-import { mkdir as mkdir3, readFile as readFile2, rename as rename2, writeFile as writeFile2 } from "node:fs/promises";
-import { join as join4 } from "node:path";
+import { randomUUID as randomUUID3 } from "node:crypto";
+import { mkdir as mkdir4, readFile as readFile3, rename as rename3, writeFile as writeFile3 } from "node:fs/promises";
+import { join as join5 } from "node:path";
 function createSettingsStore(dataDir) {
-  const filePath = join4(dataDir, "settings.json");
+  const filePath = join5(dataDir, "settings.json");
   async function read() {
     try {
-      const raw = await readFile2(filePath, "utf8");
+      const raw = await readFile3(filePath, "utf8");
       const parsed = JSON.parse(raw);
       return JiraSettingsSchema.parse(parsed);
     } catch (error40) {
@@ -30107,10 +30374,10 @@ function createSettingsStore(dataDir) {
       // Keep existing API token when the client omits or leaves apiToken blank on non-token updates.
       apiToken: patch.apiToken === void 0 ? current.apiToken : patch.apiToken
     });
-    await mkdir3(dataDir, { recursive: true, mode: 448 });
-    const tmp = join4(dataDir, `settings.${randomUUID2()}.tmp`);
-    await writeFile2(tmp, JSON.stringify(merged, null, 2), { mode: 384 });
-    await rename2(tmp, filePath);
+    await mkdir4(dataDir, { recursive: true, mode: 448 });
+    const tmp = join5(dataDir, `settings.${randomUUID3()}.tmp`);
+    await writeFile3(tmp, JSON.stringify(merged, null, 2), { mode: 384 });
+    await rename3(tmp, filePath);
     return merged;
   }
   function toPublic(settings) {
@@ -30137,11 +30404,14 @@ function resolveDataDir(argv) {
     if (arg === "--data_dir" && argv[i + 1]) return argv[i + 1];
     if (arg.startsWith("--data_dir=")) return arg.slice("--data_dir=".length);
   }
-  return process.env.AGY_JIRA_DATA_DIR || join5(homedir3(), ".agy-jira");
+  return process.env.AGY_JIRA_DATA_DIR || join6(homedir3(), ".agy-jira");
+}
+function resolvePluginRoot() {
+  return resolve4(dirname4(fileURLToPath(import.meta.url)), "..");
 }
 function resolveAppHtmlPath() {
   if (process.env.AGY_JIRA_APP_HTML) return process.env.AGY_JIRA_APP_HTML;
-  return join5(dirname3(fileURLToPath(import.meta.url)), "app.html");
+  return join6(dirname4(fileURLToPath(import.meta.url)), "app.html");
 }
 function okResult(data, text) {
   return {
@@ -30190,7 +30460,7 @@ function createAgyJiraServer(dataDir) {
       _meta: { ui: { prefersBorder: false } }
     },
     async () => {
-      const html = await readFile3(resolveAppHtmlPath(), "utf8");
+      const html = await readFile4(resolveAppHtmlPath(), "utf8");
       return {
         contents: [
           {
@@ -30606,6 +30876,33 @@ function createAgyJiraServer(dataDir) {
       const result = await createWorktree(args);
       return { data: { ...result } };
     })
+  );
+  K3(
+    server,
+    "app_check_plugin_update",
+    {
+      title: "Check Plugin Update",
+      description: "Check GitHub or the local git remote for a newer version of agy-jira.",
+      _meta: APP_ONLY_META
+    },
+    async () => runTool(async () => ({
+      data: { ...await checkPluginUpdate(resolvePluginRoot()) }
+    }))
+  );
+  K3(
+    server,
+    "app_apply_plugin_update",
+    {
+      title: "Apply Plugin Update",
+      description: "Download and install a previously reviewed agy-jira update after confirmation.",
+      inputSchema: {
+        confirmation: external_exports.string().regex(/^[a-f0-9]{64}$/)
+      },
+      _meta: APP_ONLY_META
+    },
+    async ({ confirmation }) => runTool(async () => ({
+      data: { ...await applyPluginUpdate(resolvePluginRoot(), confirmation) }
+    }))
   );
   K3(
     server,

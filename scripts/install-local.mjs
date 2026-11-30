@@ -1,8 +1,11 @@
+import { execFile } from "node:child_process";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
+const execFileAsync = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const target = join(homedir(), ".gemini", "config", "plugins", "agy-jira");
 
@@ -34,5 +37,16 @@ await writeFile(
   `${JSON.stringify(rawMcpConfig, null, 2)}\n`,
   "utf8",
 );
+
+// Record installed git revision so "Check updates" in Settings knows the exact commit installed.
+try {
+  const { stdout } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: root });
+  const head = stdout.trim();
+  if (/^[a-f0-9]{40}$/i.test(head)) {
+    await writeFile(join(target, ".install-revision"), `${head}\n`, "utf8");
+  }
+} catch {
+  // Ignore when installing outside a git checkout.
+}
 
 console.log(`Installed agy-jira plugin bundle to ${target} (node: ${process.execPath})`);

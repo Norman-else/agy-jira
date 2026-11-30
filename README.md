@@ -14,7 +14,7 @@ An [Antigravity](https://antigravity.google) plugin (MCP App) that brings a full
   - **Model**: Populated automatically from local `agy models`, grouped and searchable, remembering your last choice.
   - **Use worktree**: Toggle switch that automatically fetches `origin/*` branches and lets you pick a **Base branch** to create (or reuse) a worktree on branch `<KEY>`.
   - **Launch**: Opens a new Antigravity conversation natively from the side pane (`aux_pane`), or launches via local `agy` CLI in the chosen project/worktree directory from the global sidebar (`global`). In the side pane, you can also attach any ticket as context to your next message.
-- **Built-in Settings** — Configure Jira Cloud URL, Email, API token (with **Test connection**), Scrum boards, and Default JQL inside the app. Credentials stay on the local MCP server (`${PLUGIN_DATA}/settings.json`, mode `0600`) and are never exposed to the model.
+- **Built-in Settings & Confirmed Updates** — Configure Jira Cloud URL, Email, API token (with **Test connection**), Scrum boards, and Default JQL inside the app. Includes **Plugin updates → Check updates** to inspect available updates (source, current vs new revision, commit summary) and require explicit confirmation before downloading and installing (works for both `git clone` and copied/`agy plugin install` installations). Credentials stay on the local MCP server (`${PLUGIN_DATA}/settings.json`, mode `0600`) and are never exposed to the model.
 
 ## Requirements
 

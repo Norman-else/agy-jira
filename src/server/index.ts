@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -15,6 +15,7 @@ import { createAntigravityConversation, hasConversationService } from "./convers
 import { browseDirectory } from "./fs-browse";
 import { createWorktree, remoteBranches } from "./git";
 import { createJiraClient } from "./jira";
+import { applyPluginUpdate, checkPluginUpdate } from "./plugin-update";
 import { createSettingsStore } from "./settings";
 
 const APP_URI = "ui://agy-jira/app.html";
@@ -29,6 +30,10 @@ function resolveDataDir(argv: string[]): string {
     if (arg.startsWith("--data_dir=")) return arg.slice("--data_dir=".length);
   }
   return process.env.AGY_JIRA_DATA_DIR || join(homedir(), ".agy-jira");
+}
+
+function resolvePluginRoot(): string {
+  return resolve(dirname(fileURLToPath(import.meta.url)), "..");
 }
 
 function resolveAppHtmlPath(): string {
@@ -562,6 +567,37 @@ export function createAgyJiraServer(dataDir: string) {
         const result = await createWorktree(args);
         return { data: { ...result } };
       }),
+  );
+
+  registerAppTool(
+    server,
+    "app_check_plugin_update",
+    {
+      title: "Check Plugin Update",
+      description: "Check GitHub or the local git remote for a newer version of agy-jira.",
+      _meta: APP_ONLY_META,
+    },
+    async () =>
+      runTool(async () => ({
+        data: { ...(await checkPluginUpdate(resolvePluginRoot())) },
+      })),
+  );
+
+  registerAppTool(
+    server,
+    "app_apply_plugin_update",
+    {
+      title: "Apply Plugin Update",
+      description: "Download and install a previously reviewed agy-jira update after confirmation.",
+      inputSchema: {
+        confirmation: z.string().regex(/^[a-f0-9]{64}$/),
+      },
+      _meta: APP_ONLY_META,
+    },
+    async ({ confirmation }) =>
+      runTool(async () => ({
+        data: { ...(await applyPluginUpdate(resolvePluginRoot(), confirmation)) },
+      })),
   );
 
   registerAppTool(

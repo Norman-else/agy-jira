@@ -1,12 +1,31 @@
 import { useEffect, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
-import { CheckCircle2, Loader2, RefreshCw, Save } from "lucide-react";
+import { CheckCircle2, Download, Loader2, RefreshCw, Save } from "lucide-react";
 import {
   DEFAULT_JQL,
   type Board,
   type PublicSettings,
 } from "../../shared/types";
 import { callTool } from "../api";
+import { Modal } from "./Modal";
+
+type UpdateAvailable = {
+  status: "available";
+  source: string;
+  mode: "git" | "archive";
+  currentRevision: string;
+  targetRevision: string;
+  summary: string;
+  confirmation: string;
+};
+
+type UpdateCheckResponse =
+  | { status: "current"; message: string; currentRevision?: string }
+  | UpdateAvailable;
+
+function shortRev(rev: string): string {
+  return /^[a-f0-9]{12,}$/i.test(rev) ? rev.slice(0, 7) : rev;
+}
 
 export function SettingsView({
   app,
@@ -33,6 +52,14 @@ export function SettingsView({
   const [boardsLoading, setBoardsLoading] = useState(false);
   const [boardsError, setBoardsError] = useState<string | null>(null);
   const [boards, setBoards] = useState<Board[]>([]);
+
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateAvailable | null>(null);
+  const [updateBanner, setUpdateBanner] = useState<{
+    tone: "success" | "error" | "info";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     setBaseUrl(settings.baseUrl);
@@ -100,6 +127,45 @@ export function SettingsView({
     }
   }
 
+  async function handleCheckUpdate() {
+    setCheckingUpdate(true);
+    setUpdateBanner(null);
+    try {
+      const res = await callTool<UpdateCheckResponse>(app, "app_check_plugin_update");
+      if (res.status === "available") {
+        setAvailableUpdate(res);
+      } else {
+        setUpdateBanner({ tone: "info", text: res.message });
+      }
+    } catch (err) {
+      setUpdateBanner({ tone: "error", text: (err as Error).message });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
+  async function handleConfirmUpdate() {
+    if (!availableUpdate) return;
+    const confirmation = availableUpdate.confirmation;
+    setApplyingUpdate(true);
+    setUpdateBanner(null);
+    try {
+      const res = await callTool<{ status: "updated"; message: string }>(
+        app,
+        "app_apply_plugin_update",
+        { confirmation },
+      );
+      setAvailableUpdate(null);
+      setUpdateBanner({ tone: "success", text: res.message });
+      onToast("Jira plugin updated", "success");
+    } catch (err) {
+      setAvailableUpdate(null);
+      setUpdateBanner({ tone: "error", text: (err as Error).message });
+    } finally {
+      setApplyingUpdate(false);
+    }
+  }
+
   function toggleBoard(id: number) {
     setBoardIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
@@ -129,6 +195,39 @@ export function SettingsView({
             {saving ? "Saving…" : "Save settings"}
           </button>
         </div>
+      </div>
+
+      {/* Plugin updates */}
+      <div className="settings-card">
+        <div className="row-between">
+          <div>
+            <div className="settings-card-title">Plugin updates</div>
+            <div className="field-hint">
+              Review the update source and version before downloading and installing a new version
+              of Jira.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn"
+            disabled={checkingUpdate || applyingUpdate || Boolean(availableUpdate)}
+            onClick={() => void handleCheckUpdate()}
+          >
+            {checkingUpdate || applyingUpdate ? (
+              <Loader2 size={13} className="spin" />
+            ) : (
+              <Download size={13} />
+            )}
+            {applyingUpdate ? "Updating…" : checkingUpdate ? "Checking…" : "Check updates"}
+          </button>
+        </div>
+        {updateBanner ? (
+          <div
+            className={`banner ${updateBanner.tone === "info" ? "" : updateBanner.tone}`}
+          >
+            <span>{updateBanner.text}</span>
+          </div>
+        ) : null}
       </div>
 
       {/* Connection */}
@@ -277,6 +376,89 @@ export function SettingsView({
         />
         <div className="field-hint">Used by ticket search when no query is supplied.</div>
       </div>
+
+      {/* Confirm update modal */}
+      {availableUpdate ? (
+        <Modal
+          title="Update Jira?"
+          onClose={() => setAvailableUpdate(null)}
+          closeDisabled={applyingUpdate}
+          footer={
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={applyingUpdate}
+                onClick={() => setAvailableUpdate(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={applyingUpdate}
+                onClick={() => void handleConfirmUpdate()}
+              >
+                {applyingUpdate ? (
+                  <>
+                    <Loader2 size={13} className="spin" />
+                    Downloading &amp; installing…
+                  </>
+                ) : (
+                  <>
+                    <Download size={13} />
+                    Download and install
+                  </>
+                )}
+              </button>
+            </>
+          }
+        >
+          <div>Download and install this version of the Jira plugin?</div>
+
+          <div className="settings-card" style={{ padding: 11, gap: 8 }}>
+            <div className="field">
+              <span className="details-label">Update source</span>
+              <span style={{ fontFamily: "var(--mono)", fontSize: 12 }}>
+                {availableUpdate.source}
+              </span>
+            </div>
+            <div className="grid-2">
+              <div className="field">
+                <span className="details-label">Installed version</span>
+                <span style={{ fontFamily: "var(--mono)", fontSize: 12 }}>
+                  {shortRev(availableUpdate.currentRevision)}
+                </span>
+              </div>
+              <div className="field">
+                <span className="details-label">New version</span>
+                <span style={{ fontFamily: "var(--mono)", fontSize: 12, color: "var(--accent)" }}>
+                  {shortRev(availableUpdate.targetRevision)}
+                </span>
+              </div>
+            </div>
+            {availableUpdate.summary ? (
+              <div className="field">
+                <span className="details-label">Latest changes</span>
+                <pre
+                  style={{
+                    margin: 0,
+                    padding: "6px 8px",
+                    borderRadius: 6,
+                    background: "var(--bg-0)",
+                    border: "1px solid var(--border-0)",
+                    fontFamily: "var(--mono)",
+                    fontSize: 11.5,
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
+                  {availableUpdate.summary}
+                </pre>
+              </div>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }
