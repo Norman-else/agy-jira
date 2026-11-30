@@ -2,11 +2,16 @@ import { execFile } from "node:child_process";
 import { mkdir, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { buildProcessEnv } from "./exec-env";
 
 const run = promisify(execFile);
 
 async function git(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await run("git", args, { cwd, timeout: 120_000 });
+  const { stdout } = await run("git", args, {
+    cwd,
+    timeout: 120_000,
+    env: buildProcessEnv(),
+  });
   return stdout.trim();
 }
 

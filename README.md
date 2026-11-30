@@ -32,15 +32,17 @@ npm install
 npm run build
 ```
 
-### Install into Antigravity plugins directory
+### Install into Antigravity plugins directory (macOS, Windows, Linux)
 
-Run the cross-platform install script (builds and copies the runtime bundle to `~/.gemini/config/plugins/agy-jira`):
+Run the cross-platform install script (builds and copies the runtime bundle to `~/.gemini/config/plugins/agy-jira` and pins your active Node binary path for GUI app compatibility on macOS/nvm/Homebrew):
 
 ```bash
 npm run install:local
 ```
 
 Antigravity discovers the plugin automatically without a restart. Open **Jira** from the left sidebar or from the side pane **`+`** menu, then enter your Jira Cloud URL, email, and API token in the **Settings** tab.
+
+> **macOS note**: The server automatically augments child-process `PATH` with `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, and `~/.agy/bin` so `agy` and `git` work cleanly even when Antigravity is launched from Dock or Spotlight.
 
 ## Development
 

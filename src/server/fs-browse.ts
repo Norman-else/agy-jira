@@ -26,7 +26,10 @@ async function exists(target: string): Promise<boolean> {
 }
 
 async function listRoots(): Promise<string[]> {
-  if (process.platform !== "win32") return ["/"];
+  if (process.platform !== "win32") {
+    const home = homedir();
+    return home && home !== "/" ? [home, "/"] : ["/"];
+  }
   const letters = "CDEFGHIJKLMNOPQRSTUVWXYZAB".split("");
   const found: string[] = [];
   await Promise.all(

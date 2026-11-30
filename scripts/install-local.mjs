@@ -1,4 +1,4 @@
-import { cp, mkdir } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,6 @@ const target = join(homedir(), ".gemini", "config", "plugins", "agy-jira");
 
 const filesToCopy = [
   "plugin.json",
-  "mcp_config.json",
   "README.md",
   "assets",
   "skills",
@@ -22,4 +21,16 @@ for (const entry of filesToCopy) {
   await cp(join(root, entry), join(target, entry), { recursive: true, force: true });
 }
 
-console.log(`Installed agy-jira plugin bundle to ${target}`);
+// Pin the resolved Node binary path in the installed mcp_config.json so macOS/Linux GUI apps
+// (whose default PATH often omits nvm/fnm/Homebrew) can always spawn the MCP server reliably.
+const rawMcpConfig = JSON.parse(await readFile(join(root, "mcp_config.json"), "utf8"));
+if (rawMcpConfig.mcpServers?.jira) {
+  rawMcpConfig.mcpServers.jira.command = process.execPath;
+}
+await writeFile(
+  join(target, "mcp_config.json"),
+  `${JSON.stringify(rawMcpConfig, null, 2)}\n`,
+  "utf8",
+);
+
+console.log(`Installed agy-jira plugin bundle to ${target} (node: ${process.execPath})`);

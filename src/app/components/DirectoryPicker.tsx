@@ -78,19 +78,31 @@ export function DirectoryPickerModal({
         </>
       }
     >
-      {/* Drive roots */}
+      {/* Drive roots / quick roots */}
       {listing && listing.roots.length > 1 ? (
         <div className="row-inline">
           {listing.roots.map((root) => {
-            const active = listing.currentPath.toLowerCase().startsWith(root.toLowerCase());
+            const currentLower = listing.currentPath.toLowerCase();
+            // Highlight the most specific matching root (e.g. Home over / on macOS/Linux).
+            const bestRoot = [...listing.roots]
+              .filter((r) => currentLower.startsWith(r.toLowerCase()))
+              .sort((a, b) => b.length - a.length)[0];
+            const active = bestRoot === root;
+            const label =
+              root === "/"
+                ? "/"
+                : root.startsWith("/")
+                  ? "~"
+                  : root.replace(/\\$/, "");
             return (
               <button
                 key={root}
                 type="button"
                 className={`chip-btn ${active ? "active" : ""}`}
+                title={root}
                 onClick={() => void loadDir(root)}
               >
-                {root.replace(/\\$/, "")}
+                {label}
               </button>
             );
           })}

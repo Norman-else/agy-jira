@@ -2,6 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
+import { buildProcessEnv } from "./exec-env";
 
 const execFileAsync = promisify(execFile);
 
@@ -49,6 +50,7 @@ export async function listAgyModels(
     const { stdout } = await execFileAsync("agy", ["models"], {
       timeout: 15_000,
       windowsHide: true,
+      env: buildProcessEnv(),
     });
     const models = parseAgyModelsOutput(stdout);
     cachedModels = { at: Date.now(), models, available: true };
@@ -81,6 +83,7 @@ export async function launchAgySession(input: {
     detached: true,
     stdio: "ignore",
     windowsHide: true,
+    env: buildProcessEnv(),
   });
 
   await new Promise<void>((resolvePromise, rejectPromise) => {
